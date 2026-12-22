@@ -95,7 +95,7 @@
       body {
         background: #FFFFFF !important;
       }
-      header, nav, main > section:not(#tab-qr), .no-print, #toast-container, #confirm-modal, #fullscreen-test-overlay {
+      header, nav, main > section:not(#tab-qr), .no-print, #toast-container, #confirm-modal, #pc-popup, #fullscreen-test-overlay {
         display: none !important;
       }
       #tab-qr {
@@ -609,6 +609,17 @@
     </div>
   </div>
 
+  <!-- POPUP DETAIL PC + QR (muncul saat unit di denah diklik) -->
+  <div id="pc-popup" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="pc-popup-title">
+    <div class="bg-white border-2 border-ink rounded max-w-md w-full p-5 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div id="pc-popup-content"></div>
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" id="btn-popup-lapor" class="min-h-[44px] px-3 py-2 bg-swiss text-white text-xs font-semibold rounded hover:bg-[#B91C1C] transition-colors">Lapor Masalah</button>
+        <button type="button" id="btn-popup-close" class="min-h-[44px] px-3 py-2 bg-white text-ink border border-line text-xs font-semibold rounded hover:border-ink transition-colors">Tutup</button>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL KONFIRMASI RESET DEMO (Pengganti confirm() native) -->
   <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
     <div class="bg-white border border-line rounded max-w-md w-full p-6 space-y-4">
@@ -1105,10 +1116,69 @@
       btn.addEventListener('click', () => {
         selectedPcId = pc.id;
         renderDenah();
+        openPcPopup(pc.id);
       });
 
       return btn;
     }
+
+
+    function openPcPopup(pcId) {
+      const pc = state.pcs.find(p => p.id === pcId);
+      if (!pc) return;
+      const meta = statusMeta(pc.status);
+      const pcTickets = state.tickets.filter(t => t.pcId === pc.id);
+      const latestTicket = pcTickets[0];
+      document.getElementById('pc-popup-content').innerHTML = `
+        <div class="flex items-start justify-between gap-3 border-b border-line pb-3">
+          <div>
+            <p class="font-mono text-[11px] uppercase tracking-wider text-muted">Baris 0${pc.row} · Meja 0${pc.col}</p>
+            <h3 id="pc-popup-title" class="font-mono text-2xl font-bold text-ink">${pc.id}</h3>
+          </div>
+          <span class="px-2.5 py-1 rounded border text-xs font-mono font-semibold ${meta.bg} ${meta.border} ${meta.text}">${meta.label}</span>
+        </div>
+        <div class="flex items-center gap-4 pt-1">
+          ${generateQrSvg(pc.id)}
+          <div class="space-y-2 min-w-0">
+            <p class="text-xs text-ink font-medium">Pindai QR untuk Lapor Gangguan, Tes Monitor, atau P3K PC Lag.</p>
+            <p class="font-mono text-[11px] text-muted break-all">URL: zikr444.github.io/labcare/#pc=${pc.id}</p>
+          </div>
+        </div>
+        <div class="space-y-3 text-xs pt-1">
+          <div>
+            <p class="font-mono uppercase tracking-wider text-muted mb-1">Spesifikasi Singkat</p>
+            <p class="text-ink font-medium">${escapeHtml(pc.specs)}</p>
+          </div>
+          <div>
+            <p class="font-mono uppercase tracking-wider text-muted mb-1">Catatan Perangkat</p>
+            <p class="text-ink leading-relaxed bg-paper p-2.5 rounded border border-line">${escapeHtml(pc.notes)}</p>
+          </div>
+          <div>
+            <p class="font-mono uppercase tracking-wider text-muted mb-1">Riwayat Tiket Terakhir (${pcTickets.length} Total)</p>
+            ${latestTicket ? `<p class="text-muted"><span class="font-bold text-ink">${latestTicket.id} · ${escapeHtml(latestTicket.categoryLabel)}</span> — ${escapeHtml(latestTicket.description)}</p>` : `<p class="text-muted italic">Belum ada riwayat gangguan tercatat.</p>`}
+          </div>
+        </div>`;
+      const popup = document.getElementById('pc-popup');
+      popup.classList.remove('hidden');
+      popup.classList.add('flex');
+      document.getElementById('btn-popup-lapor').onclick = () => {
+        closePcPopup();
+        prefillLapor(pc.id, null);
+        switchTab('lapor');
+      };
+      document.getElementById('btn-popup-close').onclick = closePcPopup;
+      popup.onclick = (e) => { if (e.target === popup) closePcPopup(); };
+    }
+
+    function closePcPopup() {
+      const popup = document.getElementById('pc-popup');
+      popup.classList.add('hidden');
+      popup.classList.remove('flex');
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closePcPopup();
+    });
 
     function renderPcDetail() {
       const emptyEl = document.getElementById('pc-detail-empty');
